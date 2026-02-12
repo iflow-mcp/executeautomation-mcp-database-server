@@ -10,7 +10,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 
 // Import database utils
-import { initDatabase, closeDatabase, getDatabaseMetadata } from './db/index.js';
+import { initDatabase, initMockDatabase, closeDatabase, getDatabaseMetadata } from './db/index.js';
 
 // Import handlers
 import { handleListResources, handleReadResource } from './handlers/resourceHandlers.js';
@@ -42,6 +42,7 @@ const server = new Server(
 const args = process.argv.slice(2);
 if (args.length === 0) {
   logger.error("Please provide database connection information");
+  logger.error("Usage for Mock (testing): node index.js --mock");
   logger.error("Usage for SQLite: node index.js <database_file_path>");
   logger.error("Usage for SQL Server: node index.js --sqlserver --server <server> --database <database> [--user <user> --password <password>]");
   logger.error("Usage for PostgreSQL: node index.js --postgresql --host <host> --database <database> [--user <user> --password <password> --port <port>]");
@@ -53,9 +54,16 @@ if (args.length === 0) {
 // Parse arguments to determine database type and connection info
 let dbType = 'sqlite';
 let connectionInfo: any = null;
+let useMock = false;
 
+// Check if using mock mode for testing
+if (args.includes('--mock')) {
+  useMock = true;
+  dbType = 'mock';
+  logger.info("Using mock database adapter for testing");
+}
 // Check if using SQL Server
-if (args.includes('--sqlserver')) {
+else if (args.includes('--sqlserver')) {
   dbType = 'sqlserver';
   connectionInfo = {
     server: '',
@@ -233,19 +241,24 @@ process.on('unhandledRejection', (reason, promise) => {
  */
 async function runServer() {
   try {
-    logger.info(`Initializing ${dbType} database...`);
-    if (dbType === 'sqlite') {
-      logger.info(`Database path: ${connectionInfo}`);
-    } else if (dbType === 'sqlserver') {
-      logger.info(`Server: ${connectionInfo.server}, Database: ${connectionInfo.database}`);
-    } else if (dbType === 'postgresql') {
-      logger.info(`Host: ${connectionInfo.host}, Database: ${connectionInfo.database}`);
-    } else if (dbType === 'mysql') {
-      logger.info(`Host: ${connectionInfo.host}, Database: ${connectionInfo.database}`);
+    if (useMock) {
+      logger.info(`Initializing mock database for testing...`);
+      await initMockDatabase();
+    } else {
+      logger.info(`Initializing ${dbType} database...`);
+      if (dbType === 'sqlite') {
+        logger.info(`Database path: ${connectionInfo}`);
+      } else if (dbType === 'sqlserver') {
+        logger.info(`Server: ${connectionInfo.server}, Database: ${connectionInfo.database}`);
+      } else if (dbType === 'postgresql') {
+        logger.info(`Host: ${connectionInfo.host}, Database: ${connectionInfo.database}`);
+      } else if (dbType === 'mysql') {
+        logger.info(`Host: ${connectionInfo.host}, Database: ${connectionInfo.database}`);
+      }
+      
+      // Initialize the database
+      await initDatabase(connectionInfo, dbType);
     }
-    
-    // Initialize the database
-    await initDatabase(connectionInfo, dbType);
     
     const dbInfo = getDatabaseMetadata();
     logger.info(`Connected to ${dbInfo.name} database`);
@@ -265,4 +278,4 @@ async function runServer() {
 runServer().catch(error => {
   logger.error("Server initialization failed:", error);
   process.exit(1);
-}); 
+});

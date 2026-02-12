@@ -26,6 +26,18 @@ export async function initDatabase(connectionInfo: any, dbType: string = 'sqlite
 }
 
 /**
+ * Initialize with mock adapter for testing
+ */
+export async function initMockDatabase(): Promise<void> {
+  try {
+    dbAdapter = createDbAdapter('mock', ':memory:');
+    await dbAdapter.init();
+  } catch (error) {
+    throw new Error(`Failed to initialize mock database: ${(error as Error).message}`);
+  }
+}
+
+/**
  * Execute a SQL query and get all results
  * @param query SQL query to execute
  * @param params Query parameters
@@ -102,4 +114,4 @@ export function getDescribeTableQuery(tableName: string): string {
     throw new Error("Database not initialized");
   }
   return dbAdapter.getDescribeTableQuery(tableName);
-} 
+}

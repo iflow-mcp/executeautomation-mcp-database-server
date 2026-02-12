@@ -1,11 +1,18 @@
-import sqlite3 from "sqlite3";
+// Try to import sqlite3, but handle gracefully if not available
+let sqlite3: any;
+try {
+  sqlite3 = require("sqlite3");
+} catch (e) {
+  console.error("[WARN] sqlite3 module not available. SQLite support is disabled.");
+}
+
 import { DbAdapter } from "./adapter.js";
 
 /**
  * SQLite database adapter implementation
  */
 export class SqliteAdapter implements DbAdapter {
-  private db: sqlite3.Database | null = null;
+  private db: any = null;
   private dbPath: string;
 
   constructor(dbPath: string) {
@@ -16,10 +23,14 @@ export class SqliteAdapter implements DbAdapter {
    * Initialize the SQLite database connection
    */
   async init(): Promise<void> {
+    if (!sqlite3) {
+      throw new Error("SQLite support is not available. Please install sqlite3 package.");
+    }
+    
     return new Promise((resolve, reject) => {
       // Ensure the dbPath is accessible
       console.error(`[INFO] Opening SQLite database at: ${this.dbPath}`);
-      this.db = new sqlite3.Database(this.dbPath, sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE, (err) => {
+      this.db = new sqlite3.Database(this.dbPath, sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE, (err: any) => {
         if (err) {
           console.error(`[ERROR] SQLite connection error: ${err.message}`);
           reject(err);
@@ -65,7 +76,7 @@ export class SqliteAdapter implements DbAdapter {
     }
 
     return new Promise((resolve, reject) => {
-      this.db!.run(query, params, function(this: sqlite3.RunResult, err: Error | null) {
+      this.db!.run(query, params, function(this: any, err: Error | null) {
         if (err) {
           reject(err);
         } else {
@@ -142,4 +153,4 @@ export class SqliteAdapter implements DbAdapter {
   getDescribeTableQuery(tableName: string): string {
     return `PRAGMA table_info(${tableName})`;
   }
-} 
+}
